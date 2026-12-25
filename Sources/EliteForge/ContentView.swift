@@ -64,8 +64,12 @@ struct ContentView: View {
         case .slot, .library:
             if model.draft != nil {
                 ProfileEditorView()
+            } else if !model.status.present {
+                ContentUnavailableView("Connect the controller", systemImage: "gamecontroller", description: Text("Plug in the controller with a USB cable to read the profiles stored on it."))
+            } else if model.releasedByUser {
+                ContentUnavailableView("Controller released", systemImage: "gamecontroller", description: Text("Reconnect from the sidebar or the Controller menu to read the profiles stored on the controller."))
             } else {
-                ContentUnavailableView("Connect the controller", systemImage: "gamecontroller", description: Text("Start configuring to read the profiles stored on the controller."))
+                ContentUnavailableView("Connecting…", systemImage: "gamecontroller", description: Text("Reading the profiles stored on the controller."))
             }
         case .controller, nil:
             ControllerView()
