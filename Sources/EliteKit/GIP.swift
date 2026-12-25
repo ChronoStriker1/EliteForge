@@ -247,15 +247,21 @@ extension Array where Element == UInt8 {
     public var hexString: String { map { String(format: "%02x", $0) }.joined(separator: " ") }
 
     public init?(hexString: String) {
-        let digits = hexString.filter { $0.isHexDigit }
-        guard digits.count % 2 == 0 else { return nil }
         var out: [UInt8] = []
-        var index = digits.startIndex
-        while index < digits.endIndex {
-            let next = digits.index(index, offsetBy: 2)
-            guard let byte = UInt8(digits[index..<next], radix: 16) else { return nil }
-            out.append(byte)
-            index = next
+        for token in hexString.split(whereSeparator: \.isWhitespace) {
+            var part = token
+            if part.hasPrefix("0x") || part.hasPrefix("0X") {
+                part = part.dropFirst(2)
+                guard !part.isEmpty else { return nil }
+            }
+            guard part.count % 2 == 0, part.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+            var index = part.startIndex
+            while index < part.endIndex {
+                let next = part.index(index, offsetBy: 2)
+                guard let byte = UInt8(part[index..<next], radix: 16) else { return nil }
+                out.append(byte)
+                index = next
+            }
         }
         self = out
     }

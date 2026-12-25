@@ -141,6 +141,17 @@ final class FrameTests: XCTestCase {
         XCTAssertEqual(state.activeSlot, 3)
         XCTAssertEqual(state.leftTrigger, 0, "the processed values come from 0x20 only")
     }
+
+    func testHexStringParsing() {
+        XCTAssertEqual([UInt8](hexString: "09 00 01 09"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "09000109"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "0x09 0x00 0x01 0x09"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "0X09 0X0a 0xFF"), [0x09, 0x0A, 0xFF])
+        XCTAssertEqual([UInt8](hexString: "0x09000109"), [0x09, 0x00, 0x01, 0x09])
+        for bad in ["0x", "0x9", "9 0 1 9", "09 gg 01 09", "09:00:01:09", "09,00", "0x090x00", "090", "SN-123456", "+09", "-09"] {
+            XCTAssertNil([UInt8](hexString: bad), bad)
+        }
+    }
 }
 
 final class CodecTests: XCTestCase {

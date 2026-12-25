@@ -356,7 +356,8 @@ func run() throws {
     case "detach":
         _ = try backend.perform(.detach)
     case "send":
-        guard let bytes = [UInt8](hexString: args.dropFirst().joined()), bytes.count >= 4 else { fail("send needs at least 4 hex bytes") }
+        guard let bytes = [UInt8](hexString: args.dropFirst().joined(separator: " ")) else { fail("send expects hex bytes (for example: 09 00 01 09)") }
+        guard bytes.count >= 4 else { fail("send needs at least 4 hex bytes") }
         _ = try backend.perform(.sendRaw(bytes))
     case "trace":
         let seconds = args.count > 1 ? Double(args[1]) ?? 10 : 10
