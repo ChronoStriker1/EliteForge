@@ -355,7 +355,7 @@ struct CalibrationSheet: View {
             guard stage == .letGo(next: next), restingSince == since else { return }
             guard let next else { return finish() }
             switch next {
-            case .push: stage = next
+            case .push(let index) where index > 0: stage = next
             case .pulls(let index): stage = .setLock(index)
             default: stage = .stepDone(next: next)
             }
