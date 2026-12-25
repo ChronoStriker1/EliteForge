@@ -24,6 +24,7 @@ final class ControllerManager: @unchecked Sendable {
     /// the controller, even if others (forgectl) keep it captured.
     private var defaultLight: RGBColor?
     private var defaultLightOwner: ObjectIdentifier?
+    private var rumbleOwner: ObjectIdentifier?
     /// The transport currently showing the Default colour, so it can be ended
     /// regardless of what the latest profile slot says.
     private weak var defaultLightShownOn: EliteUSBController?
@@ -74,6 +75,7 @@ final class ControllerManager: @unchecked Sendable {
     func remove(_ connection: NSXPCConnection) {
         let id = ObjectIdentifier(connection)
         operations.async {
+            self.stopRumble(startedBy: id)
             let (wasOwner, empty) = self.lock.withLock { () -> (Bool, Bool) in
                 self.clients[id] = nil
                 self.tracers.remove(id)
@@ -112,6 +114,7 @@ final class ControllerManager: @unchecked Sendable {
                 try attach(client)
                 return .status(lock.withLock { status })
             case .detach:
+                stopRumble(startedBy: client)
                 dropDefaultLight(setBy: client)
                 lock.withLock { _ = owners.remove(client) }
                 releaseIfUnowned()
@@ -155,6 +158,7 @@ final class ControllerManager: @unchecked Sendable {
                     throw ControllerError.notConnected
                 }
                 try session.rumble(leftGrip: leftGrip, rightGrip: rightGrip, leftTrigger: leftTrigger, rightTrigger: rightTrigger)
+                lock.withLock { rumbleOwner = off ? nil : client }
                 return .ok
             case .readCalibration(let target):
                 return .calibration(try attach(client).readCalibration(target))
@@ -409,6 +413,15 @@ final class ControllerManager: @unchecked Sendable {
             return shown
         }
         try? target?.session.endLightPreview()
+    }
+
+    private func stopRumble(startedBy client: ObjectIdentifier) {
+        let started = lock.withLock { () -> Bool in
+            guard rumbleOwner == client else { return false }
+            rumbleOwner = nil
+            return true
+        }
+        if started { try? existingSession(client)?.rumble(leftGrip: 0, rightGrip: 0, leftTrigger: 0, rightTrigger: 0) }
     }
 
     /// Turns the Default colour off if `client` set it, ending the override
