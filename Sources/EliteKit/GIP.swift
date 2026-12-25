@@ -143,8 +143,6 @@ public struct GIPFrame: Equatable, Sendable {
         )
     }
 
-    public var acknowledgement: GIPFrame { acknowledgement() }
-
     /// True for the frames the controller streams continuously (input and status).
     public var isStreaming: Bool {
         command == GIPCommand.input || command == GIPCommand.eliteInput || command == GIPCommand.status
@@ -190,12 +188,6 @@ public enum GIPPackets {
             GIPFrame(command: GIPCommand.authDone, options: GIPOptions.system, sequence: seq.next(), payload: [0x01, 0x00]),
             ledPreviewEnd(seq),
         ]
-    }
-
-    /// USB -> Bluetooth transition, so the controller reconnects over Bluetooth
-    /// without re-pairing once the cable is removed.
-    public static func usbToBluetooth(_ seq: GIPSequence) -> GIPFrame {
-        GIPFrame(command: GIPCommand.power, options: GIPOptions.system, sequence: 0x00, payload: [0x00], lengthOverride: 0x0F)
     }
 
     /// Makes the controller reload its active profile from flash.

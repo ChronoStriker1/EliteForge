@@ -121,8 +121,6 @@ public struct StickCurve: Hashable, Codable, Sendable {
         if value <= low { return outLow }
         return outLow + (value - low) * (outHigh - outLow) / (high - low)
     }
-
-    public var preset: CurvePreset? { CurvePreset.allCases.first { $0.curve == self } }
 }
 
 /// Named response curves, in the Accessories app's order. `.standard` is the

@@ -231,7 +231,7 @@ public enum Assignment: Hashable, Codable, Sendable {
     }
 }
 
-/// Byte layout of the mapping page. Offsets that are still guesses are marked.
+/// Byte layout of the mapping page.
 public enum MappingLayout {
     public static let size = 56
 

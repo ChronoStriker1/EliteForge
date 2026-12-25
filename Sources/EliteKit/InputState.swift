@@ -106,25 +106,10 @@ public enum InputButton: String, CaseIterable, Codable, Sendable {
 
     public var shortLabel: String {
         switch self {
-        case .a: "A"
-        case .b: "B"
-        case .x: "X"
-        case .y: "Y"
-        case .dpadUp: "↑"
-        case .dpadDown: "↓"
-        case .dpadLeft: "←"
-        case .dpadRight: "→"
-        case .leftBumper: "LB"
-        case .rightBumper: "RB"
-        case .leftStick: "LS"
-        case .rightStick: "RS"
         case .view: "View"
         case .menu: "Menu"
         case .guide: "Xbox"
-        case .paddleUpperRight: "P1"
-        case .paddleLowerRight: "P2"
-        case .paddleUpperLeft: "P3"
-        case .paddleLowerLeft: "P4"
+        default: RemappableControl(rawValue: rawValue)!.shortLabel
         }
     }
 }
