@@ -311,6 +311,7 @@ final class AppModel {
             // Released while attaching: don't read, because reading recaptures.
             guard generation == sessionGeneration else { return }
             ownsController = true
+            releasedByUser = false
             status = newStatus
             if newStatus.serialNumber != slotsSerial {
                 // Another controller: its profiles haven't been read yet, so
