@@ -34,8 +34,8 @@ struct StickCheckCard: View {
     var body: some View {
         GlassCard(title: "Stick check", systemImage: "scope") {
             HStack(alignment: .top, spacing: 24) {
-                StickReachPlot(title: "Left stick", check: left, x: sample.lx, y: sample.ly, measured: phase != .idle)
-                StickReachPlot(title: "Right stick", check: right, x: sample.rx, y: sample.ry, measured: phase != .idle)
+                StickReachPlot(title: "Left stick", check: left, x: sample.lx, y: sample.ly)
+                StickReachPlot(title: "Right stick", check: right, x: sample.rx, y: sample.ry)
                 VStack(alignment: .leading, spacing: 12) {
                     switch phase {
                     case .idle:
@@ -206,7 +206,6 @@ private struct StickReachPlot: View {
     let check: StickCheck
     let x: Int16
     let y: Int16
-    let measured: Bool
 
     /// The plot leaves room past full travel, since diagonals often exceed it.
     private static let scale = 1.15
@@ -242,7 +241,7 @@ private struct StickReachPlot: View {
                 }
                 context.stroke(full, with: .color(.white.opacity(0.45)), lineWidth: 1.5)
 
-                if measured, check.restSamples > 0 {
+                if check.restSamples > 0 {
                     let rest = max(check.restOffset * radius, 2)
                     context.stroke(Path(ellipseIn: CGRect(x: centre.x - rest, y: centre.y - rest, width: rest * 2, height: rest * 2)),
                                    with: .color(.yellow.opacity(0.8)), lineWidth: 1)

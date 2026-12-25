@@ -194,7 +194,6 @@ struct CalibrationSheet: View {
         switch stage {
         case .counterClockwise: "circle the stick counter-clockwise"
         case .push: "push the stick up, right, down and left"
-        case .pulls(let index): "pull with the lock on \(Self.locks[index].label.lowercased())"
         default: "go on"
         }
     }

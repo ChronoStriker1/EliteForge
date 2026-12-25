@@ -1,6 +1,5 @@
 import EliteKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
@@ -137,7 +136,7 @@ struct Sidebar: View {
                                 renaming = profile.id
                             }
                             Button("Duplicate") { model.duplicate(profile) }
-                            Button("Export…") { export(profile) }
+                            Button("Export…") { model.exportWithPanel(profile) }
                             Divider()
                             Button("Delete", role: .destructive) { model.delete(profile.id) }
                         }
@@ -176,13 +175,6 @@ struct Sidebar: View {
         if model.blankSlots.contains(slot) { return "Empty" }
         if let name = model.libraryName(forSlot: slot) { return name }
         return model.slots[slot]?.hasDefaultSettings == true ? "Default settings" : "Custom"
-    }
-
-    private func export(_ profile: EliteProfile) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: ProfileFile.fileExtension) ?? .json]
-        panel.nameFieldStringValue = profile.name + "." + ProfileFile.fileExtension
-        if panel.runModal() == .OK, let url = panel.url { model.export(profile, to: url) }
     }
 }
 

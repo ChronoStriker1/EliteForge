@@ -5,7 +5,7 @@ import SwiftUI
 /// the controller ("Xbox One Elite Wireless Controller Series 2 (Model 1797)"
 /// by mliu92, CC BY-SA 2.0) and made symmetric; controls sit where they are on
 /// the real controller. Pressed controls light up green, the control selected
-/// in the editor is outlined in blue.
+/// in the editor is outlined in green.
 struct EliteControllerArt: View {
     /// Layout space: the body is 1000 x 716.5, below a strip for the triggers
     /// and above a margin that keeps the drop shadow from being clipped.
@@ -46,18 +46,8 @@ struct EliteControllerArt: View {
 
     /// Where each control sits in layout space, for callout lines.
     static func anchor(_ control: RemappableControl) -> CGPoint {
-        if let trigger = triggerCenter(control) { return trigger }
         let point = bodyAnchor(control)
         return CGPoint(x: point.x, y: point.y + bodyTop)
-    }
-
-    /// Triggers, drawn in the strip above the body.
-    static func triggerCenter(_ control: RemappableControl) -> CGPoint? {
-        switch control {
-        case .leftTrigger: CGPoint(x: 240, y: 66)
-        case .rightTrigger: CGPoint(x: 760, y: 66)
-        default: nil
-        }
     }
 
     static func bodyAnchor(_ control: RemappableControl) -> CGPoint {
@@ -227,7 +217,7 @@ struct EliteControllerArt: View {
         return path
     }
 
-    /// Fills `path` green when pressed, outlines it blue when selected, or
+    /// Fills `path` green when pressed, outlines it green when selected, or
     /// draws the idle look.
     private func mark(_ context: inout GraphicsContext, _ path: Path, pressed: Bool, selected: Bool, idle: (inout GraphicsContext) -> Void) {
         if pressed {
@@ -337,7 +327,7 @@ struct EliteControllerArt: View {
     private func drawGuide(_ context: inout GraphicsContext) {
         let c = Self.guide
         let level = max(0.1, min(brightness, 100) / 100)
-        let light = lightColor.map { Color(red: Double($0.red) / 255, green: Double($0.green) / 255, blue: Double($0.blue) / 255) } ?? .white
+        let light = lightColor.map(Color.init(rgb:)) ?? .white
         var halo = context
         halo.blendMode = .plusLighter
         halo.drawLayer { layer in
@@ -359,7 +349,7 @@ struct EliteControllerArt: View {
     }
 
     private func drawTrigger(_ context: inout GraphicsContext, _ control: RemappableControl) {
-        guard let center = Self.triggerCenter(control) else { return }
+        let center = Self.anchor(control)
         let left = control == .leftTrigger
         let pull = Double(min(left ? input.leftTrigger : input.rightTrigger, 1023)) / 1023
         var shape = Path()

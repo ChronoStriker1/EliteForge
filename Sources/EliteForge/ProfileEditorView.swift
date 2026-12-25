@@ -1,10 +1,8 @@
 import EliteKit
 import SwiftUI
-import UniformTypeIdentifiers
 
-enum EditorTab: String, CaseIterable, Identifiable {
+enum EditorTab: CaseIterable {
     case mapping, sticks, triggers, vibration, light
-    var id: String { rawValue }
 
     var label: String {
         switch self {
@@ -23,7 +21,7 @@ struct ProfileEditorView: View {
     @State private var previewID = UUID()
     /// Slot waiting for the user to confirm saving a profile without A or B.
     @State private var unmappedSaveSlot: Int?
-    @State private var mappingSelection: RemappableControl? = .paddleUpperRight
+    @State private var mappingSelection: RemappableControl = .paddleUpperRight
     @State private var pickerOpen = false
     @State private var quickRemap = QuickRemapDetector()
 
@@ -129,7 +127,7 @@ struct ProfileEditorView: View {
                 Text(title(profile))
                     .font(.title2.weight(.bold))
                 HStack(spacing: 8) {
-                    if case .slot(let slot) = model.draftSource {
+                    if case .slot(let slot) = model.selection {
                         ProfileLEDs(slot: slot, size: 6)
                     }
                     Text(subtitle)
@@ -143,7 +141,7 @@ struct ProfileEditorView: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
-            if case .slot(let slot) = model.draftSource {
+            if case .slot(let slot) = model.selection {
                 Button {
                     model.slotPendingReset = slot
                 } label: {
@@ -159,28 +157,28 @@ struct ProfileEditorView: View {
     }
 
     private var isSlot: Bool {
-        if case .slot = model.draftSource { return true }
+        if case .slot = model.selection { return true }
         return false
     }
 
     private func title(_ profile: EliteProfile) -> String {
-        if case .slot(let slot) = model.draftSource {
+        if case .slot(let slot) = model.selection {
             return model.libraryName(forSlot: slot).map { "Profile \(slot) · \($0)" } ?? "Profile \(slot)"
         }
         return profile.name
     }
 
     private var subtitle: String {
-        switch model.draftSource {
+        switch model.selection {
         case .slot: model.draftIsDirty ? "Edited, not saved to the controller" : "Stored on the controller"
         case .library: "Saved on this Mac"
-        case nil: ""
+        case .controller, nil: ""
         }
     }
 
     @ToolbarContentBuilder
     private func toolbar(_ profile: EliteProfile) -> some ToolbarContent {
-        if case .slot(let slot) = model.draftSource {
+        if case .slot(let slot) = model.selection {
             ToolbarItemGroup {
                 Button("Revert") { model.revertDraft() }
                     .disabled(!model.draftIsDirty)
@@ -202,7 +200,7 @@ struct ProfileEditorView: View {
             }
         } else {
             ToolbarItemGroup {
-                Button { export(profile) } label: { Label("Export", systemImage: "square.and.arrow.up") }
+                Button { model.exportWithPanel(profile) } label: { Label("Export", systemImage: "square.and.arrow.up") }
                 Menu {
                     ForEach(1...3, id: \.self) { slot in
                         Button("Profile \(slot)") { save(profile, toSlot: slot) }
@@ -213,13 +211,6 @@ struct ProfileEditorView: View {
                 .disabled(!model.status.present)
             }
         }
-    }
-
-    private func export(_ profile: EliteProfile) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: ProfileFile.fileExtension) ?? .json]
-        panel.nameFieldStringValue = profile.name + "." + ProfileFile.fileExtension
-        if panel.runModal() == .OK, let url = panel.url { model.export(profile, to: url) }
     }
 }
 
@@ -239,6 +230,8 @@ struct SticksEditor: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
+            // The live dots use the physical stick position (the 0x0C report), so
+            // the preview is right whichever profile is active.
             HStack(alignment: .top, spacing: 18) {
                 stickCard("Left thumbstick", stick: profile.leftStick, x: model.input.rawLeftStickX, y: model.input.rawLeftStickY) { change in
                     model.updateDraft { change(&$0.leftStick) }
@@ -304,17 +297,11 @@ struct SticksEditor: View {
             FlowPresets(selected: stick.preset) { preset in update { $0.apply(preset) } }
             CurveEditor(curve: stick.curve, deadZone: stick.deadZone, liveInput: liveDeflection(x: x, y: y)) { curve in update { $0.curve = curve } }
                 .frame(height: 240)
-            Text(previewNote)
+            Text("Across: how far you push the stick. Up: what the game gets. Drag the points to shape the response.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
             StickPlayground(x: x, y: y, curve: stick.curve, invertY: stick.invertY, live: model.isConfiguring)
         }
-    }
-
-    /// The live dots use the physical stick position (the 0x0C report), so
-    /// the preview is right whichever profile is active.
-    private var previewNote: String {
-        "Across: how far you push the stick. Up: what the game gets. Drag the points to shape the response."
     }
 
     private func liveDeflection(x: Int16, y: Int16) -> Double? {
@@ -758,7 +745,7 @@ struct VibrationEditor: View {
             Slider(value: Binding(get: { Double(value) }, set: { update(UInt8($0.rounded())) }), in: 0...100)
                 .tint(.xbox)
             Button {
-                Task { await test(max(value, 1)) }
+                Task { await test(value) }
             } label: {
                 Label("Test", systemImage: "play.fill")
             }
@@ -794,14 +781,8 @@ struct LightEditor: View {
                 VStack(alignment: .leading, spacing: 16) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Colour").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
-                        HStack(spacing: 10) {
-                            ForEach(Self.swatches, id: \.0) { name, color in
-                                swatch(name: name, color: color)
-                            }
-                            ColorPicker("Custom colour", selection: customColor, supportsOpacity: false)
-                                .labelsHidden()
-                                .help("Custom colour")
-                            HexColorField(color: profile.light.color) { color in model.updateDraft { $0.light.color = color } }
+                        LightColorSwatchRow(color: profile.light.color) { color in
+                            model.updateDraft { $0.light.color = color }
                         }
                     }
                     VStack(alignment: .leading, spacing: 6) {
@@ -832,28 +813,42 @@ struct LightEditor: View {
         if !model.isConfiguring { return "Connect the controller over USB to see this light on it." }
         return "While this profile is open, the controller's Xbox button shows its light, including changes you haven't saved. It goes back when you leave the profile."
     }
+}
 
-    private func swatch(name: String, color: LightColor?) -> some View {
-        let selected = profile.light.color == color
-        return Button {
-            model.updateDraft { $0.light.color = color }
-        } label: {
-            Circle()
-                .fill(color.map(Color.init(rgb:)) ?? .white)
-                .frame(width: 26, height: 26)
-                .overlay(Circle().strokeBorder(.white.opacity(selected ? 0.95 : 0.2), lineWidth: selected ? 3 : 1))
-                .shadow(color: (color.map(Color.init(rgb:)) ?? .white).opacity(selected ? 0.8 : 0), radius: 6)
+struct LightColorSwatchRow: View {
+    let color: LightColor?
+    var swatchSize: CGFloat = 26
+    var glowSelected: Bool = true
+    let onChoose: (LightColor?) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            ForEach(LightEditor.swatches, id: \.0) { name, swatchColor in
+                let selected = color == swatchColor
+                let fill = swatchColor.map(Color.init(rgb:)) ?? .white
+                Button {
+                    onChoose(swatchColor)
+                } label: {
+                    Circle()
+                        .fill(fill)
+                        .frame(width: swatchSize, height: swatchSize)
+                        .overlay(Circle().strokeBorder(.white.opacity(selected ? 0.95 : 0.2), lineWidth: selected ? 3 : 1))
+                        .shadow(color: glowSelected ? fill.opacity(selected ? 0.8 : 0) : .clear, radius: 6)
+                }
+                .buttonStyle(.plain)
+                .help(name)
+            }
+            ColorPicker("Custom colour", selection: customColor, supportsOpacity: false)
+                .labelsHidden()
+                .help("Custom colour")
+            HexColorField(color: color) { onChoose($0) }
         }
-        .buttonStyle(.plain)
-        .help(name)
     }
 
     private var customColor: Binding<Color> {
-        Binding(get: {
-            profile.light.color.map(Color.init(rgb:)) ?? .white
-        }, set: { newValue in
+        Binding(get: { color.map(Color.init(rgb:)) ?? .white }, set: { newValue in
             guard let rgb = LightColor(newValue) else { return }
-            model.updateDraft { $0.light.color = rgb }
+            onChoose(rgb)
         })
     }
 }
