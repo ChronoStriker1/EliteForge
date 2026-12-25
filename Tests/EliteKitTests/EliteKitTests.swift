@@ -817,7 +817,6 @@ final class StickCheckTests: XCTestCase {
     func testCircleReachAndShortDirections() {
         var check = StickCheck()
         XCTAssertEqual(check.coverage, 0)
-        XCTAssertNil(check.averageReach)
         // A full circle, except up only reaches 90%.
         for step in 0..<720 {
             let angle = Double(step) / 720 * 2 * .pi

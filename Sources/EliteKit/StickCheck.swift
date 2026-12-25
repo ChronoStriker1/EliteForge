@@ -43,11 +43,6 @@ public struct StickCheck: Equatable, Sendable {
 
     private var visited: [Double] { reach.filter { $0 >= Self.visitedReach } }
 
-    public var averageReach: Double? {
-        let visited = visited
-        return visited.isEmpty ? nil : visited.reduce(0, +) / Double(visited.count)
-    }
-
     public var minimumReach: Double? { visited.min() }
 
     /// Compass directions (of eight) containing a visited sector that fell
