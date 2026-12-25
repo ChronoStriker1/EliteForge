@@ -102,8 +102,10 @@ final class DirectBackend: Backend {
         switch request {
         case .status:
             return .status(ControllerStatus(present: true, attached: true, info: controller.deviceInfo, serialNumber: controller.serialNumber))
-        case .attach, .detach, .setTrace, .setInitSequence:
+        case .attach, .detach, .setTrace:
             return .ok
+        case .setInitSequence:
+            throw ControllerError.usb("init-sequence only applies to the helper, not --direct")
         case .sendRaw(let bytes):
             guard let frame = GIPFrame(bytes: bytes) else { throw ControllerError.usb("not a GIP frame") }
             try controller.send(GIPFrame(command: frame.command, options: frame.options, sequence: frame.sequence, payload: Array(bytes.dropFirst(4)), lengthOverride: bytes[3]))
@@ -238,6 +240,9 @@ args.removeAll { $0 == "--direct" || $0 == "--trace" }
 guard let command = args.first, command != "help", command != "--help", command != "-h" else {
     print(usage)
     exit(0)
+}
+if direct, command == "init-sequence" {
+    fail("init-sequence only applies to the helper, not --direct")
 }
 
 let backend: Backend
