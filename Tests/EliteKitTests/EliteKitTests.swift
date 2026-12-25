@@ -1010,4 +1010,31 @@ final class RumbleSequencerTests: XCTestCase {
         try await test.value
         XCTAssertEqual(motors.requests, ["start test", "start buzz", "stop buzz"])
     }
+
+    func testKeepaliveWaitsUntilRumbleFinishes() {
+        let seq = GIPSequence()
+        let t0 = Date(timeIntervalSinceReferenceDate: 1000)
+        var gate = KeepaliveGate()
+        XCTAssertTrue(gate.shouldSend(at: t0))
+
+        gate.noteSent(GIPPackets.rumble(seq, leftTrigger: 0, rightTrigger: 0, strong: 50, weak: 50), at: t0)
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(2)))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(4)))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(9.9)))
+
+        gate.noteSent(GIPPackets.vendor(seq, [VendorCommand.unlock]), at: t0.addingTimeInterval(5))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(6)))
+
+        gate.noteSent(GIPPackets.rumble(seq, leftTrigger: 0, rightTrigger: 0, strong: 0, weak: 0), at: t0.addingTimeInterval(10))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(10)))
+
+        gate.noteSent(GIPPackets.keepalive(seq), at: t0.addingTimeInterval(12))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(12)))
+
+        let timed = GIPFrame(command: GIPCommand.rumble, options: 0, sequence: seq.next(),
+                             payload: [0x00, 0x0F, 50, 0, 0, 0, 100, 50, 1])
+        gate.noteSent(timed, at: t0.addingTimeInterval(20))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(22.4)))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(22.5)))
+    }
 }

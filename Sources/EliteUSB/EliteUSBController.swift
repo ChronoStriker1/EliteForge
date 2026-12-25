@@ -74,7 +74,7 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
     private var restartExpectedUntil: Date?
     private let started = Date()
     private let stateLock = NSLock()
-    private var lastRumble = Date.distantPast
+    private var keepaliveGate = KeepaliveGate()
 
     /// True if a wired Elite Series 2 is plugged in.
     public static func isPresent() -> Bool {
@@ -341,11 +341,6 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
 
     public func send(_ frame: GIPFrame) throws {
         let bytes = frame.bytes
-        // Only a running motor counts as a rumble test; the rumble-off
-        // keepalive must not hold back the next keepalive.
-        if frame.command == GIPCommand.rumble, frame.payload.count >= 6, frame.payload[2...5].contains(where: { $0 > 0 }) {
-            stateLock.withLock { lastRumble = Date() }
-        }
         try sendQueue.sync {
             guard !stateLock.withLock({ closed }), let outPipe else { throw ControllerError.notConnected }
             trace?("\(timestamp) > \(bytes.hexString)")
@@ -356,6 +351,9 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
             } catch {
                 throw ControllerError.usb("USB write failed: \(error.localizedDescription)")
             }
+            // Only a running motor counts as a rumble test; the rumble-off
+            // keepalive must not hold back the next keepalive.
+            stateLock.withLock { keepaliveGate.noteSent(frame) }
         }
     }
 
@@ -388,7 +386,7 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
         timer.setEventHandler { [weak self] in
             guard let self else { return }
             // Don't cut off a rumble test that's still running.
-            if Date().timeIntervalSince(self.stateLock.withLock { self.lastRumble }) < 3 { return }
+            if !self.stateLock.withLock({ self.keepaliveGate.shouldSend() }) { return }
             DispatchQueue.global().async { try? self.send(GIPPackets.keepalive(self.sequence)) }
         }
         timer.resume()
