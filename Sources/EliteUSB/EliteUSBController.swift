@@ -78,13 +78,13 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
 
     /// True if a wired Elite Series 2 is plugged in.
     public static func isPresent() -> Bool {
-        let service = matchingService(class: "IOUSBHostDevice", extra: [:])
+        let service = matchingService()
         defer { if service != 0 { IOObjectRelease(service) } }
         return service != 0
     }
 
     public init() throws {
-        let service = Self.matchingService(class: "IOUSBHostDevice", extra: [:])
+        let service = Self.matchingService()
         guard service != 0 else { throw ControllerError.notConnected }
         defer { IOObjectRelease(service) }
         serialNumber = Self.serial(of: service)
@@ -155,7 +155,7 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
         var lastError: Error = ControllerError.notConnected
         let deadline = Date().addingTimeInterval(20)
         while device == nil, Date() < deadline {
-            let deviceService = Self.matchingService(class: "IOUSBHostDevice", extra: [:])
+            let deviceService = Self.matchingService()
             if deviceService != 0 {
                 // Only the controller this transport was made for. The serial
                 // survives the re-enumeration after a release; a different
@@ -510,7 +510,7 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
         }
     }
 
-    /// Called on usbQueue (interest handler or failed reads). Closing waits for
+    /// Called on usbQueue after failed reads. Closing waits for
     /// sendQueue, which may itself be waiting on a USB transfer, so do it elsewhere.
     /// `pipe` is the read pipe reporting the failure; a pipe that has been
     /// replaced since can't end the capture.
@@ -544,11 +544,10 @@ public final class EliteUSBController: GIPLink, @unchecked Sendable {
         return 0
     }
 
-    static func matchingService(class className: String, extra: [String: Int]) -> io_service_t {
-        let dict = IOServiceMatching(className)! as NSMutableDictionary
+    static func matchingService() -> io_service_t {
+        let dict = IOServiceMatching("IOUSBHostDevice")! as NSMutableDictionary
         dict["idVendor"] = vendorID
         dict["idProduct"] = productID
-        for (key, value) in extra { dict[key] = value }
         return IOServiceGetMatchingService(kIOMainPortDefault, dict as CFDictionary)
     }
 }

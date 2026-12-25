@@ -357,7 +357,6 @@ func run() throws {
         }
     case "init-sequence":
         _ = try backend.perform(.setInitSequence(args.count > 1 && args[1] == "on"))
-        // Keep the connection open briefly so the setting lands before exit.
     case "detach":
         _ = try backend.perform(.detach)
     case "send":
