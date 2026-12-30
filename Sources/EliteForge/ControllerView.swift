@@ -246,18 +246,10 @@ struct DefaultLightCard: View {
                         .toggleStyle(.switch)
                         .tint(.xbox)
                     if model.defaultLight != nil {
-                        HStack(spacing: 10) {
-                            ForEach(LightEditor.swatches, id: \.0) { name, color in
-                                swatch(name: name, color: color)
-                            }
-                            ColorPicker("Custom colour", selection: customColor, supportsOpacity: false)
-                                .labelsHidden()
-                                .help("Custom colour")
-                            HexColorField(color: light.color) { color in
-                                var updated = light
-                                updated.color = color
-                                model.defaultLight = updated
-                            }
+                        LightColorSwatchRow(color: light.color, swatchSize: 24, glowSelected: false) { color in
+                            var updated = light
+                            updated.color = color
+                            model.defaultLight = updated
                         }
                         HStack {
                             Text("Brightness").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
@@ -279,30 +271,5 @@ struct DefaultLightCard: View {
                 }
             }
         }
-    }
-
-    private func swatch(name: String, color: LightColor?) -> some View {
-        let selected = light.color == color
-        return Button {
-            var updated = light
-            updated.color = color
-            model.defaultLight = updated
-        } label: {
-            Circle()
-                .fill(color.map(Color.init(rgb:)) ?? .white)
-                .frame(width: 24, height: 24)
-                .overlay(Circle().strokeBorder(.white.opacity(selected ? 0.95 : 0.2), lineWidth: selected ? 3 : 1))
-        }
-        .buttonStyle(.plain)
-        .help(name)
-    }
-
-    private var customColor: Binding<Color> {
-        Binding(get: { light.color.map(Color.init(rgb:)) ?? .white }, set: { newValue in
-            guard let rgb = LightColor(newValue) else { return }
-            var updated = light
-            updated.color = rgb
-            model.defaultLight = updated
-        })
     }
 }

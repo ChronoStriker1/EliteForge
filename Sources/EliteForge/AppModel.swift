@@ -3,12 +3,7 @@ import EliteIPC
 import EliteKit
 import Foundation
 import Observation
-
-/// What the detail pane is editing.
-enum EditorSource: Hashable {
-    case slot(Int)
-    case library(UUID)
-}
+import UniformTypeIdentifiers
 
 enum SidebarItem: Hashable {
     case controller
@@ -18,7 +13,7 @@ enum SidebarItem: Hashable {
 
 enum HelperState: Equatable {
     case checking
-    case notInstalled(String)
+    case notInstalled
     case outdated(installed: Int)
     case ready
 }
@@ -44,7 +39,6 @@ final class AppModel {
     var library = ProfileLibrary.load()
     var selection: SidebarItem? = .controller
     var draft: EliteProfile?
-    var draftSource: EditorSource?
     var draftIsDirty = false
     /// Bumped when the draft is replaced rather than edited (switching
     /// profiles, Revert, a re-read, a reset), so editor state that isn't
@@ -167,7 +161,7 @@ final class AppModel {
             helperState = status.helperVersion == helperProtocolVersion ? .ready : .outdated(installed: status.helperVersion)
             connectIfPossible()
         } catch {
-            helperState = .notInstalled(error.localizedDescription)
+            helperState = .notInstalled
         }
     }
 
@@ -311,6 +305,7 @@ final class AppModel {
             // Released while attaching: don't read, because reading recaptures.
             guard generation == sessionGeneration else { return }
             ownsController = true
+            releasedByUser = false
             status = newStatus
             if newStatus.serialNumber != slotsSerial {
                 // Another controller: its profiles haven't been read yet, so
@@ -362,12 +357,12 @@ final class AppModel {
             } else {
                 blankSlots.remove(slot)
             }
-            let name = library.slotAssignments[slot].flatMap { id in library.profiles.first { $0.id == id }?.name } ?? "Profile \(slot)"
+            let name = libraryName(forSlot: slot) ?? "Profile \(slot)"
             var profile = try ProfileCodec.decode(pages, name: name, id: slots[slot]?.id ?? UUID())
             profile.modified = Date()
             slots[slot] = profile
             slotsSerial = status.serialNumber
-            if draftSource == .slot(slot), !draftIsDirty {
+            if selection == .slot(slot), !draftIsDirty {
                 draft = profile
                 draftRevision += 1
                 draftSerial = slotsSerial
@@ -383,13 +378,10 @@ final class AppModel {
         case .slot(let slot):
             draft = slots[slot]
             draftSerial = slotsSerial
-            draftSource = .slot(slot)
         case .library(let id):
             draft = library.profiles.first { $0.id == id }
-            draftSource = .library(id)
         case .controller, nil:
             draft = nil
-            draftSource = nil
         }
         draftRevision += 1
         draftIsDirty = false
@@ -401,7 +393,7 @@ final class AppModel {
         profile.modified = Date()
         draft = profile
         draftIsDirty = true
-        if case .library(let id) = draftSource { saveLibraryProfile(profile, id: id) }
+        if case .library(let id) = selection { saveLibraryProfile(profile, id: id) }
     }
 
     func revertDraft() { select(selection) }
@@ -417,11 +409,8 @@ final class AppModel {
 
     func duplicate(_ profile: EliteProfile) {
         var copy = profile
-        copy.id = UUID()
-        copy.name = uniqueName(profile.name + " copy")
-        library.profiles.append(copy)
-        persistLibrary()
-        select(.library(copy.id))
+        copy.name += " copy"
+        addToLibrary(copy)
     }
 
     func addToLibrary(_ profile: EliteProfile) {
@@ -444,7 +433,7 @@ final class AppModel {
         guard let index = library.profiles.firstIndex(where: { $0.id == id }) else { return }
         library.profiles[index].name = name
         persistLibrary()
-        if draftSource == .library(id) { draft?.name = name }
+        if selection == .library(id) { draft?.name = name }
     }
 
     func importProfile(from url: URL) {
@@ -465,6 +454,13 @@ final class AppModel {
         } catch {
             errorMessage = "Couldn't export the setup: \(error.localizedDescription)"
         }
+    }
+
+    func exportWithPanel(_ profile: EliteProfile) {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [UTType(filenameExtension: ProfileFile.fileExtension) ?? .json]
+        panel.nameFieldStringValue = profile.name + "." + ProfileFile.fileExtension
+        if panel.runModal() == .OK, let url = panel.url { export(profile, to: url) }
     }
 
     private func saveLibraryProfile(_ profile: EliteProfile, id: UUID) {
@@ -497,11 +493,11 @@ final class AppModel {
     func saveDraft(toSlot slot: Int) async {
         guard let draft else { return }
         var libraryID: UUID?
-        if case .library(let id) = draftSource { libraryID = id }
+        if case .library(let id) = selection { libraryID = id }
         // Slot edits may only go back to the controller they came from;
         // write() checks that after any reconnect.
         var source: String?
-        if case .slot = draftSource { source = draftSerial }
+        if case .slot = selection { source = draftSerial }
         await write(draft, toSlot: slot, libraryID: libraryID, expectedSerial: source)
     }
 
@@ -540,7 +536,7 @@ final class AppModel {
             blankSlots.remove(slot)
             library.slotAssignments[slot] = libraryID
             persistLibrary()
-            if draftSource == .slot(slot) {
+            if selection == .slot(slot) {
                 // Saving the draft as it is keeps the editor's state; a reset,
                 // or edits made while the save ran, replace the draft.
                 if draft != profile { draftRevision += 1 }

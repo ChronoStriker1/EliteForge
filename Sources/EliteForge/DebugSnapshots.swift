@@ -40,7 +40,7 @@ enum DebugSnapshots {
         profile.setSticky(true, for: .x, shift: false)
         model.slots[1] = profile
         model.draft = profile
-        model.draftSource = .slot(1)
+        model.selection = .slot(1)
 
         func render<V: View>(_ name: String, size: CGSize, _ view: V) {
             let renderer = ImageRenderer(content: view.environment(model).environment(\.colorScheme, .dark).frame(width: size.width, height: size.height))
@@ -50,8 +50,12 @@ enum DebugSnapshots {
                 print("failed \(name)")
                 return
             }
-            try? png.write(to: directory.appendingPathComponent(name + ".png"))
-            print("wrote \(name)")
+            do {
+                try png.write(to: directory.appendingPathComponent(name + ".png"))
+                print("wrote \(name)")
+            } catch {
+                print("failed \(name): \(error)")
+            }
         }
 
         render("controller-art", size: CGSize(width: 1000, height: 717), ZStack { CanvasBackground(); EliteControllerArt(input: input, highlighted: [.leftTrigger, .dpadLeft, .paddleLowerLeft], brightness: 80, lightColor: LightColor(red: 0x10, green: 0x40, blue: 0xFF)) })

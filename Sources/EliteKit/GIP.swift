@@ -143,8 +143,6 @@ public struct GIPFrame: Equatable, Sendable {
         )
     }
 
-    public var acknowledgement: GIPFrame { acknowledgement() }
-
     /// True for the frames the controller streams continuously (input and status).
     public var isStreaming: Bool {
         command == GIPCommand.input || command == GIPCommand.eliteInput || command == GIPCommand.status
@@ -190,12 +188,6 @@ public enum GIPPackets {
             GIPFrame(command: GIPCommand.authDone, options: GIPOptions.system, sequence: seq.next(), payload: [0x01, 0x00]),
             ledPreviewEnd(seq),
         ]
-    }
-
-    /// USB -> Bluetooth transition, so the controller reconnects over Bluetooth
-    /// without re-pairing once the cable is removed.
-    public static func usbToBluetooth(_ seq: GIPSequence) -> GIPFrame {
-        GIPFrame(command: GIPCommand.power, options: GIPOptions.system, sequence: 0x00, payload: [0x00], lengthOverride: 0x0F)
     }
 
     /// Makes the controller reload its active profile from flash.
@@ -247,15 +239,21 @@ extension Array where Element == UInt8 {
     public var hexString: String { map { String(format: "%02x", $0) }.joined(separator: " ") }
 
     public init?(hexString: String) {
-        let digits = hexString.filter { $0.isHexDigit }
-        guard digits.count % 2 == 0 else { return nil }
         var out: [UInt8] = []
-        var index = digits.startIndex
-        while index < digits.endIndex {
-            let next = digits.index(index, offsetBy: 2)
-            guard let byte = UInt8(digits[index..<next], radix: 16) else { return nil }
-            out.append(byte)
-            index = next
+        for token in hexString.split(whereSeparator: \.isWhitespace) {
+            var part = token
+            if part.hasPrefix("0x") || part.hasPrefix("0X") {
+                part = part.dropFirst(2)
+                guard !part.isEmpty else { return nil }
+            }
+            guard part.count % 2 == 0, part.allSatisfy({ $0.isASCII && $0.isHexDigit }) else { return nil }
+            var index = part.startIndex
+            while index < part.endIndex {
+                let next = part.index(index, offsetBy: 2)
+                guard let byte = UInt8(part[index..<next], radix: 16) else { return nil }
+                out.append(byte)
+                index = next
+            }
         }
         self = out
     }

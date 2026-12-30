@@ -10,14 +10,8 @@ set -eu
 DIR="$(cd "$(dirname "$0")" && pwd)"
 HELPER="${1:-$DIR/../.build/release/eliteforge-helper}"
 PLIST="${2:-$DIR/../Support/com.eliteforge.helper.plist}"
-# Inside the app bundle this script is in Contents/Resources.
-if [ -x "$DIR/../MacOS/EliteForge" ]; then
-	APP_BIN="${3:-$DIR/../MacOS/EliteForge}"
-	CLI_BIN="${4:-$DIR/forgectl}"
-else
-	APP_BIN="${3:-$DIR/../dist/EliteForge.app/Contents/MacOS/EliteForge}"
-	CLI_BIN="${4:-$DIR/../dist/EliteForge.app/Contents/Resources/forgectl}"
-fi
+APP_BIN="${3:-$DIR/../dist/EliteForge.app/Contents/MacOS/EliteForge}"
+CLI_BIN="${4:-$DIR/../dist/EliteForge.app/Contents/Resources/forgectl}"
 LABEL=com.eliteforge.helper
 CLIENTS="/Library/PrivilegedHelperTools/$LABEL.clients"
 

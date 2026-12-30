@@ -42,12 +42,6 @@ public final class FrameInbox: @unchecked Sendable {
         }
     }
 
-    public func removeAll() {
-        condition.lock()
-        frames.removeAll()
-        condition.unlock()
-    }
-
     public func removeAll(where match: (GIPFrame) -> Bool) {
         condition.lock()
         frames.removeAll(where: match)

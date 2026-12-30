@@ -48,7 +48,7 @@ final class FrameTests: XCTestCase {
     func testAcknowledgementMatchesWindows() {
         // The Accessories app answered `4d 10 5a 3c ...` with this ACK.
         let frame = GIPFrame(command: 0x4D, options: 0x10, sequence: 0x5A, payload: [UInt8](repeating: 0, count: 0x3C))
-        XCTAssertEqual(frame.acknowledgement.bytes, Captured.page("01 20 5a 09 00 4d 00 3c 00 00 00 00 00"))
+        XCTAssertEqual(frame.acknowledgement().bytes, Captured.page("01 20 5a 09 00 4d 00 3c 00 00 00 00 00"))
     }
 
     func testInitSequence() {
@@ -61,7 +61,6 @@ final class FrameTests: XCTestCase {
             Captured.page("06 20 04 02 01 00"),
             Captured.page("0e 00 05 05 01 00 00 00 00"),
         ])
-        XCTAssertEqual(GIPPackets.usbToBluetooth(GIPSequence()).bytes, Captured.page("05 20 00 0f 00"))
         XCTAssertEqual(GIPPackets.keepalive(GIPSequence(start: 0x1a)).bytes, Captured.page("09 00 1a 09 00 0f 00 00 00 00 ff 00 eb"))
     }
 
@@ -71,7 +70,7 @@ final class FrameTests: XCTestCase {
         let frame = GIPFrame(bytes: bytes)!
         XCTAssertEqual(frame.chunkOffset, 177)
         XCTAssertEqual(frame.payload.count, 58)
-        XCTAssertEqual(frame.acknowledgement.bytes, Captured.page("01 21 f7 09 00 04 21 3a 00 00 00 77 00"))
+        XCTAssertEqual(frame.acknowledgement().bytes, Captured.page("01 21 f7 09 00 04 21 3a 00 00 00 77 00"))
         // A later chunk at offset 58 with 58 more bytes.
         let next = GIPFrame(bytes: Captured.page("04 b1 f8 3a 3a") + [UInt8](repeating: 0xBB, count: 58))!
         XCTAssertEqual(next.acknowledgement(totalLength: 177).bytes, Captured.page("01 21 f8 09 00 04 21 74 00 00 00 3d 00"))
@@ -81,7 +80,7 @@ final class FrameTests: XCTestCase {
         // Offset 65535 plus one byte overflows the ACK's u16 "received" field: clamp, don't trap.
         let edge = GIPFrame(bytes: Captured.page("04 b1 01 01 ff ff 03 aa"))!
         XCTAssertEqual(edge.chunkOffset, 0xFFFF)
-        XCTAssertEqual(Array(edge.acknowledgement.payload[3...4]), [0xFF, 0xFF])
+        XCTAssertEqual(Array(edge.acknowledgement().payload[3...4]), [0xFF, 0xFF])
         // Offsets past 16 bits are rejected outright.
         XCTAssertNil(GIPFrame(bytes: Captured.page("04 b1 01 01 80 80 04 aa")))
         // Length says 10 bytes but only 2 arrived.
@@ -141,6 +140,17 @@ final class FrameTests: XCTestCase {
         XCTAssertEqual(state.activeSlot, 3)
         XCTAssertEqual(state.leftTrigger, 0, "the processed values come from 0x20 only")
     }
+
+    func testHexStringParsing() {
+        XCTAssertEqual([UInt8](hexString: "09 00 01 09"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "09000109"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "0x09 0x00 0x01 0x09"), [0x09, 0x00, 0x01, 0x09])
+        XCTAssertEqual([UInt8](hexString: "0X09 0X0a 0xFF"), [0x09, 0x0A, 0xFF])
+        XCTAssertEqual([UInt8](hexString: "0x09000109"), [0x09, 0x00, 0x01, 0x09])
+        for bad in ["0x", "0x9", "9 0 1 9", "09 gg 01 09", "09:00:01:09", "09,00", "0x090x00", "090", "SN-123456", "+09", "-09"] {
+            XCTAssertNil([UInt8](hexString: bad), bad)
+        }
+    }
 }
 
 final class CodecTests: XCTestCase {
@@ -161,7 +171,7 @@ final class CodecTests: XCTestCase {
         let profile = try ProfileCodec.decode(.factoryDefault, name: "x")
         XCTAssertTrue(profile.buttons.isEmpty)
         XCTAssertTrue(profile.shiftButtons.isEmpty)
-        XCTAssertEqual(profile.leftStick.curve.preset, .standard)
+        XCTAssertEqual(profile.leftStick.preset, .standard)
         XCTAssertEqual(profile.leftTrigger.range, 0xFF)
         XCTAssertEqual(profile.vibration, VibrationSettings())
         XCTAssertEqual(profile.light, LightSettings(brightness: 100, color: nil))
@@ -775,9 +785,12 @@ final class SessionTests: XCTestCase {
         let sim = SimulatedController()
         let session = makeSession(sim)
         sim.dropNextReplies = 10
-        // A truncated unlock reply must not count as success.
-        sim.inbox.push(GIPFrame(command: GIPCommand.vendor, options: 0, sequence: 1, payload: [VendorCommand.unlock]))
-        XCTAssertThrowsError(try session.unlock())
+        DispatchQueue.global().asyncAfter(deadline: .now() + 0.01) {
+            sim.inbox.push(GIPFrame(command: GIPCommand.vendor, options: 0, sequence: 1, payload: [VendorCommand.unlock]))
+        }
+        XCTAssertThrowsError(try session.unlock()) { error in
+            XCTAssertEqual(error as? ControllerError, .timeout("unlock"))
+        }
     }
 
     func testNameRoundTrip() throws {
@@ -799,13 +812,11 @@ final class StickCheckTests: XCTestCase {
         check.addRest(x: 1966, y: 0) // 6%
         XCTAssertEqual(check.restOffset, 1966.0 / 32767, accuracy: 1e-9)
         XCTAssertEqual(check.suggestedDeadZone, 8)
-        XCTAssertEqual(check.restCentre!.x, (300.0 + 1966) / 2 / 32767, accuracy: 1e-9)
     }
 
     func testCircleReachAndShortDirections() {
         var check = StickCheck()
         XCTAssertEqual(check.coverage, 0)
-        XCTAssertNil(check.averageReach)
         // A full circle, except up only reaches 90%.
         for step in 0..<720 {
             let angle = Double(step) / 720 * 2 * .pi
@@ -998,5 +1009,32 @@ final class RumbleSequencerTests: XCTestCase {
         try await sequencer.play(for: .milliseconds(400), start: { motors.requests.append("start buzz") }, stop: { motors.requests.append("stop buzz") })
         try await test.value
         XCTAssertEqual(motors.requests, ["start test", "start buzz", "stop buzz"])
+    }
+
+    func testKeepaliveWaitsUntilRumbleFinishes() {
+        let seq = GIPSequence()
+        let t0 = Date(timeIntervalSinceReferenceDate: 1000)
+        var gate = KeepaliveGate()
+        XCTAssertTrue(gate.shouldSend(at: t0))
+
+        gate.noteSent(GIPPackets.rumble(seq, leftTrigger: 0, rightTrigger: 0, strong: 50, weak: 50), at: t0)
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(2)))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(4)))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(9.9)))
+
+        gate.noteSent(GIPPackets.vendor(seq, [VendorCommand.unlock]), at: t0.addingTimeInterval(5))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(6)))
+
+        gate.noteSent(GIPPackets.rumble(seq, leftTrigger: 0, rightTrigger: 0, strong: 0, weak: 0), at: t0.addingTimeInterval(10))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(10)))
+
+        gate.noteSent(GIPPackets.keepalive(seq), at: t0.addingTimeInterval(12))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(12)))
+
+        let timed = GIPFrame(command: GIPCommand.rumble, options: 0, sequence: seq.next(),
+                             payload: [0x00, 0x0F, 50, 0, 0, 0, 100, 50, 1])
+        gate.noteSent(timed, at: t0.addingTimeInterval(20))
+        XCTAssertFalse(gate.shouldSend(at: t0.addingTimeInterval(22.4)))
+        XCTAssertTrue(gate.shouldSend(at: t0.addingTimeInterval(22.5)))
     }
 }

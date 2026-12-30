@@ -32,11 +32,6 @@ struct CanvasBackground: View {
 /// snapshots turn it off because ImageRenderer can't draw glass.
 enum GlassSupport {
     nonisolated(unsafe) static var enabled = true
-
-    static var available: Bool {
-        if #available(macOS 26.0, *) { return enabled }
-        return false
-    }
 }
 
 extension View {
@@ -55,9 +50,9 @@ extension View {
     }
 
     @ViewBuilder
-    func glassCapsule(tint: Color? = nil, interactive: Bool = false) -> some View {
+    func glassCapsule(tint: Color? = nil) -> some View {
         if #available(macOS 26.0, *), GlassSupport.enabled {
-            self.glassEffect(glass(tint: tint, interactive: interactive), in: Capsule())
+            self.glassEffect(glass(tint: tint, interactive: false), in: Capsule())
         } else {
             self
                 .background(.ultraThinMaterial, in: Capsule())
@@ -68,9 +63,9 @@ extension View {
 
     /// Groups glass shapes so they blend into each other on macOS 26.
     @ViewBuilder
-    func glassGroup(spacing: CGFloat = 12) -> some View {
+    func glassGroup() -> some View {
         if #available(macOS 26.0, *), GlassSupport.enabled {
-            GlassEffectContainer(spacing: spacing) { self }
+            GlassEffectContainer(spacing: 12) { self }
         } else {
             self
         }

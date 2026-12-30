@@ -27,15 +27,14 @@ cp Support/com.eliteforge.helper.plist scripts/install-helper.sh scripts/uninsta
 
 # App icon from assets/icon.svg, rendered with a transparent background.
 ICONWORK="$(mktemp -d)"
-if swiftc -O scripts/image-tools/render-icon.swift -o "$ICONWORK/render-icon" 2>/dev/null; then
-	SET="$ICONWORK/AppIcon.iconset"
-	mkdir -p "$SET"
-	for size in 16 32 128 256 512; do
-		"$ICONWORK/render-icon" assets/icon.svg "$SET/icon_${size}x${size}.png" $size
-		"$ICONWORK/render-icon" assets/icon.svg "$SET/icon_${size}x${size}@2x.png" $((size * 2))
-	done
-	iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
-fi
+swiftc -O scripts/image-tools/render-icon.swift -o "$ICONWORK/render-icon"
+SET="$ICONWORK/AppIcon.iconset"
+mkdir -p "$SET"
+for size in 16 32 128 256 512; do
+	"$ICONWORK/render-icon" assets/icon.svg "$SET/icon_${size}x${size}.png" $size
+	"$ICONWORK/render-icon" assets/icon.svg "$SET/icon_${size}x${size}@2x.png" $((size * 2))
+done
+iconutil -c icns "$SET" -o "$APP/Contents/Resources/AppIcon.icns"
 rm -rf "$ICONWORK"
 
 # Ad-hoc signatures, inside out.

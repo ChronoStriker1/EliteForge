@@ -1,6 +1,5 @@
 import EliteKit
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ContentView: View {
     @Environment(AppModel.self) private var model
@@ -64,8 +63,12 @@ struct ContentView: View {
         case .slot, .library:
             if model.draft != nil {
                 ProfileEditorView()
+            } else if !model.status.present {
+                ContentUnavailableView("Connect the controller", systemImage: "gamecontroller", description: Text("Plug in the controller with a USB cable to read the profiles stored on it."))
+            } else if model.releasedByUser {
+                ContentUnavailableView("Controller released", systemImage: "gamecontroller", description: Text("Reconnect from the sidebar or the Controller menu to read the profiles stored on the controller."))
             } else {
-                ContentUnavailableView("Connect the controller", systemImage: "gamecontroller", description: Text("Start configuring to read the profiles stored on the controller."))
+                ContentUnavailableView("Connecting…", systemImage: "gamecontroller", description: Text("Reading the profiles stored on the controller."))
             }
         case .controller, nil:
             ControllerView()
@@ -133,7 +136,7 @@ struct Sidebar: View {
                                 renaming = profile.id
                             }
                             Button("Duplicate") { model.duplicate(profile) }
-                            Button("Export…") { export(profile) }
+                            Button("Export…") { model.exportWithPanel(profile) }
                             Divider()
                             Button("Delete", role: .destructive) { model.delete(profile.id) }
                         }
@@ -172,13 +175,6 @@ struct Sidebar: View {
         if model.blankSlots.contains(slot) { return "Empty" }
         if let name = model.libraryName(forSlot: slot) { return name }
         return model.slots[slot]?.hasDefaultSettings == true ? "Default settings" : "Custom"
-    }
-
-    private func export(_ profile: EliteProfile) {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [UTType(filenameExtension: ProfileFile.fileExtension) ?? .json]
-        panel.nameFieldStringValue = profile.name + "." + ProfileFile.fileExtension
-        if panel.runModal() == .OK, let url = panel.url { model.export(profile, to: url) }
     }
 }
 

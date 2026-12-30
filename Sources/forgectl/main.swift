@@ -102,8 +102,10 @@ final class DirectBackend: Backend {
         switch request {
         case .status:
             return .status(ControllerStatus(present: true, attached: true, info: controller.deviceInfo, serialNumber: controller.serialNumber))
-        case .attach, .detach, .setTrace, .setInitSequence:
+        case .attach, .detach, .setTrace:
             return .ok
+        case .setInitSequence:
+            throw ControllerError.usb("init-sequence only applies to the helper, not --direct")
         case .sendRaw(let bytes):
             guard let frame = GIPFrame(bytes: bytes) else { throw ControllerError.usb("not a GIP frame") }
             try controller.send(GIPFrame(command: frame.command, options: frame.options, sequence: frame.sequence, payload: Array(bytes.dropFirst(4)), lengthOverride: bytes[3]))
@@ -239,6 +241,9 @@ guard let command = args.first, command != "help", command != "--help", command 
     print(usage)
     exit(0)
 }
+if direct, command == "init-sequence" {
+    fail("init-sequence only applies to the helper, not --direct")
+}
 
 let backend: Backend
 do {
@@ -352,11 +357,11 @@ func run() throws {
         }
     case "init-sequence":
         _ = try backend.perform(.setInitSequence(args.count > 1 && args[1] == "on"))
-        // Keep the connection open briefly so the setting lands before exit.
     case "detach":
         _ = try backend.perform(.detach)
     case "send":
-        guard let bytes = [UInt8](hexString: args.dropFirst().joined()), bytes.count >= 4 else { fail("send needs at least 4 hex bytes") }
+        guard let bytes = [UInt8](hexString: args.dropFirst().joined(separator: " ")) else { fail("send expects hex bytes (for example: 09 00 01 09)") }
+        guard bytes.count >= 4 else { fail("send needs at least 4 hex bytes") }
         _ = try backend.perform(.sendRaw(bytes))
     case "trace":
         let seconds = args.count > 1 ? Double(args[1]) ?? 10 : 10

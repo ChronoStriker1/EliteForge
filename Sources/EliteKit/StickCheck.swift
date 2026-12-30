@@ -19,16 +19,12 @@ public struct StickCheck: Equatable, Sendable {
     /// Furthest distance from centre while the stick was let go.
     public private(set) var restOffset: Double = 0
     public private(set) var restSamples = 0
-    private var restSumX: Double = 0
-    private var restSumY: Double = 0
 
     public init() {}
 
     public mutating func addRest(x: Int16, y: Int16) {
         let (dx, dy) = Self.normalized(x, y)
         restOffset = max(restOffset, (dx * dx + dy * dy).squareRoot())
-        restSumX += dx
-        restSumY += dy
         restSamples += 1
     }
 
@@ -40,23 +36,12 @@ public struct StickCheck: Equatable, Sendable {
         reach[sector] = max(reach[sector], distance)
     }
 
-    /// Average resting position, each axis from -1 to 1, up positive.
-    public var restCentre: (x: Double, y: Double)? {
-        guard restSamples > 0 else { return nil }
-        return (restSumX / Double(restSamples), restSumY / Double(restSamples))
-    }
-
     /// Share of directions the stick has been pushed in, 0-1.
     public var coverage: Double {
         Double(reach.filter { $0 >= Self.visitedReach }.count) / Double(Self.sectorCount)
     }
 
     private var visited: [Double] { reach.filter { $0 >= Self.visitedReach } }
-
-    public var averageReach: Double? {
-        let visited = visited
-        return visited.isEmpty ? nil : visited.reduce(0, +) / Double(visited.count)
-    }
 
     public var minimumReach: Double? { visited.min() }
 

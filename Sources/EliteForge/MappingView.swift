@@ -7,7 +7,7 @@ import SwiftUI
 struct MappingView: View {
     @Environment(AppModel.self) private var model
     let profile: EliteProfile
-    @Binding var selected: RemappableControl?
+    @Binding var selected: RemappableControl
     @Binding var pickerOpen: Bool
     @State private var shiftLayer = false
 
@@ -47,12 +47,9 @@ struct MappingView: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
-            if let selected {
-                inspector(for: selected)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 16)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            inspector(for: selected)
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
         }
         .padding(.top, 6)
     }
@@ -61,7 +58,7 @@ struct MappingView: View {
 
     private var stage: some View {
         ZStack(alignment: .topLeading) {
-            EliteControllerArt(input: model.input, highlighted: selected.map { [$0] } ?? [],
+            EliteControllerArt(input: model.input, highlighted: [selected],
                                brightness: Double(profile.light.brightness), lightColor: profile.light.color)
                 .frame(width: EliteControllerArt.size.width, height: EliteControllerArt.size.height)
                 .offset(x: Self.artOrigin.x, y: Self.artOrigin.y)

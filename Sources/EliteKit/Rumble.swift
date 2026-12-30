@@ -19,3 +19,31 @@ public final class RumbleSequencer {
         if mine == generation { try await stop() }
     }
 }
+
+public struct KeepaliveGate: Sendable {
+    private var blockedUntil = Date.distantPast
+
+    public init() {}
+
+    public mutating func noteSent(_ frame: GIPFrame, at now: Date = Date()) {
+        guard frame.command == GIPCommand.rumble, frame.payload.count >= 6 else { return }
+        let active = frame.payload[1] & 0x0F != 0 && frame.payload[2...5].contains(where: { $0 > 0 })
+        guard active else {
+            blockedUntil = .distantPast
+            return
+        }
+        if frame.payload.count >= 9 {
+            let on = Double(frame.payload[6]) * 0.01
+            let off = Double(frame.payload[7]) * 0.01
+            let repeats = Double(frame.payload[8])
+            let duration = on > 0 ? (repeats + 1) * on + repeats * off : 0
+            blockedUntil = duration > 0 ? now.addingTimeInterval(duration) : .distantPast
+        } else {
+            blockedUntil = .distantFuture
+        }
+    }
+
+    public func shouldSend(at now: Date = Date()) -> Bool {
+        now >= blockedUntil
+    }
+}

@@ -194,7 +194,6 @@ struct CalibrationSheet: View {
         switch stage {
         case .counterClockwise: "circle the stick counter-clockwise"
         case .push: "push the stick up, right, down and left"
-        case .pulls(let index): "pull with the lock on \(Self.locks[index].label.lowercased())"
         default: "go on"
         }
     }
@@ -355,7 +354,7 @@ struct CalibrationSheet: View {
             guard stage == .letGo(next: next), restingSince == since else { return }
             guard let next else { return finish() }
             switch next {
-            case .push: stage = next
+            case .push(let index) where index > 0: stage = next
             case .pulls(let index): stage = .setLock(index)
             default: stage = .stepDone(next: next)
             }

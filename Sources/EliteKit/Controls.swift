@@ -116,27 +116,7 @@ public enum RemappableControl: String, CaseIterable, Codable, CodingKeyRepresent
     }
 
     /// This control's bit in input reports. Triggers are analog and have none.
-    public var inputButton: InputButton? {
-        switch self {
-        case .a: .a
-        case .b: .b
-        case .x: .x
-        case .y: .y
-        case .dpadUp: .dpadUp
-        case .dpadDown: .dpadDown
-        case .dpadLeft: .dpadLeft
-        case .dpadRight: .dpadRight
-        case .leftBumper: .leftBumper
-        case .rightBumper: .rightBumper
-        case .leftStick: .leftStick
-        case .rightStick: .rightStick
-        case .paddleUpperRight: .paddleUpperRight
-        case .paddleLowerRight: .paddleLowerRight
-        case .paddleUpperLeft: .paddleUpperLeft
-        case .paddleLowerLeft: .paddleLowerLeft
-        case .leftTrigger, .rightTrigger: nil
-        }
-    }
+    public var inputButton: InputButton? { InputButton(rawValue: rawValue) }
 
     /// The button this control produces when it isn't remapped: its own
     /// button, or for a paddle the Accessories default. nil for triggers.
@@ -231,7 +211,7 @@ public enum Assignment: Hashable, Codable, Sendable {
     }
 }
 
-/// Byte layout of the mapping page. Offsets that are still guesses are marked.
+/// Byte layout of the mapping page.
 public enum MappingLayout {
     public static let size = 56
 
